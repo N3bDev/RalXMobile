@@ -1,8 +1,10 @@
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
+import '../config/game_config.dart';
 import '../config/theme.dart';
 import '../game/components/hud.dart';
+import '../game/components/minimap.dart';
 import '../game/ralx_game.dart';
 import '../services/save_service.dart';
 import 'death_screen.dart';
@@ -51,9 +53,18 @@ class _GameScreenState extends State<GameScreen> {
           // Game canvas
           GameWidget(game: _game),
 
-          // HUD overlay (rebuilds each frame via AnimatedBuilder-like approach)
+          // HUD overlay — rebuilds only when notifier values change
           if (!_isDead)
-            _HudTicker(game: _game),
+            IgnorePointer(
+              child: GameHud(
+                fuelPercentNotifier:
+                    _game.runManager.fuelSystem.fuelPercentNotifier,
+                flagNotifier: _game.runManager.scoreSystem.flagNotifier,
+                armorNotifier: _game.runManager.armorNotifier,
+                totalFlags: _game.runManager.scoreSystem.totalFlags,
+                minimapWidget: _MinimapTicker(game: _game),
+              ),
+            ),
 
           // Death overlay
           if (_isDead)
@@ -66,8 +77,7 @@ class _GameScreenState extends State<GameScreen> {
               },
               onQuit: () {
                 Navigator.of(context).pushReplacement(
-                  MaterialPageRoute(
-                      builder: (_) => const MainMenuScreen()),
+                  MaterialPageRoute(builder: (_) => const MainMenuScreen()),
                 );
               },
             ),
@@ -77,25 +87,32 @@ class _GameScreenState extends State<GameScreen> {
   }
 }
 
-/// Rebuilds the HUD every frame using the game's update loop.
-class _HudTicker extends StatefulWidget {
+/// Minimap needs frequent updates (position changes), so it uses a
+/// low-frequency ticker (~20fps) instead of rebuilding every frame.
+class _MinimapTicker extends StatefulWidget {
   final RalxGame game;
 
-  const _HudTicker({required this.game});
+  const _MinimapTicker({required this.game});
 
   @override
-  State<_HudTicker> createState() => _HudTickerState();
+  State<_MinimapTicker> createState() => _MinimapTickerState();
 }
 
-class _HudTickerState extends State<_HudTicker>
+class _MinimapTickerState extends State<_MinimapTicker>
     with SingleTickerProviderStateMixin {
   late final Ticker _ticker;
+  int _frameSkip = 0;
 
   @override
   void initState() {
     super.initState();
     _ticker = createTicker((_) {
-      if (mounted) setState(() {});
+      // Update at ~20fps (every 3rd frame at 60fps)
+      _frameSkip++;
+      if (_frameSkip >= 3 && mounted) {
+        _frameSkip = 0;
+        setState(() {});
+      }
     });
     _ticker.start();
   }
@@ -108,11 +125,15 @@ class _HudTickerState extends State<_HudTicker>
 
   @override
   Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: GameHud(
-        fuelSystem: widget.game.runManager.fuelSystem,
-        scoreSystem: widget.game.runManager.scoreSystem,
-      ),
+    if (!widget.game.isLoaded) return const SizedBox();
+
+    return MinimapWidget(
+      tileMap: widget.game.currentMap,
+      playerPosition: widget.game.player.position,
+      enemyPositions: widget.game.enemyPositions,
+      flagPositions: widget.game.uncollectedFlagPositions,
+      radarRange: widget.game.playerData.radarRange,
+      size: GameConfig.minimapSize,
     );
   }
 }

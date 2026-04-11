@@ -17,16 +17,20 @@ class MazeGenerator {
     int flagCount = GameConfig.flagCount,
     int fuelCount = GameConfig.fuelPickupCount,
     int enemyCount = GameConfig.enemyCount,
+    double breakableWallChance = GameConfig.breakableWallChance,
   }) {
     final map = TileMap(rows: rows, cols: cols);
 
     // -- Step 1: Carve the maze using recursive backtracker --
     _carveMaze(map);
 
-    // -- Step 2: Place player start (top-left area) --
+    // -- Step 2: Place breakable walls --
+    _placeBreakableWalls(map, breakableWallChance);
+
+    // -- Step 3: Place player start (top-left area) --
     map.playerStart = const Point(1, 1);
 
-    // -- Step 3: Collect dead ends and intersections for entity placement --
+    // -- Step 4: Collect dead ends and intersections for entity placement --
     final deadEnds = <Point<int>>[];
     final openCells = <Point<int>>[];
 
@@ -49,7 +53,7 @@ class MazeGenerator {
     deadEnds.shuffle(_rng);
     openCells.shuffle(_rng);
 
-    // -- Step 4: Place flags (prefer dead ends — reward exploration) --
+    // -- Step 5: Place flags (prefer dead ends — reward exploration) --
     final flagCandidates = [...deadEnds, ...openCells];
     for (int i = 0; i < flagCount && i < flagCandidates.length; i++) {
       map.flagPositions.add(flagCandidates[i]);
@@ -58,7 +62,7 @@ class MazeGenerator {
     // Remove placed flags from candidate pools
     final usedPositions = <Point<int>>{...map.flagPositions};
 
-    // -- Step 5: Place fuel pickups (spread across the map) --
+    // -- Step 6: Place fuel pickups (spread across the map) --
     final fuelCandidates =
         openCells.where((p) => !usedPositions.contains(p)).toList();
     fuelCandidates.shuffle(_rng);
@@ -67,7 +71,7 @@ class MazeGenerator {
       usedPositions.add(fuelCandidates[i]);
     }
 
-    // -- Step 6: Place enemy spawns (far from player start) --
+    // -- Step 7: Place enemy spawns (far from player start) --
     final enemyCandidates = openCells
         .where((p) =>
             !usedPositions.contains(p) && _distFromStart(p) > rows * 0.3)
@@ -100,6 +104,39 @@ class MazeGenerator {
         next.visited = true;
         stack.add(next);
       }
+    }
+  }
+
+  /// Mark a percentage of closed internal walls as breakable.
+  /// These create shortcuts through the maze for players with the
+  /// Wall Breaker upgrade.
+  void _placeBreakableWalls(TileMap map, double chance) {
+    if (chance <= 0) return;
+
+    final closedWalls = <WallEdge>[];
+
+    // Collect all closed internal walls
+    for (int r = 0; r < map.rows; r++) {
+      for (int c = 0; c < map.cols; c++) {
+        final cell = map.cellAt(r, c);
+
+        // Check south wall (between r,c and r+1,c)
+        if (r < map.rows - 1 && !cell.openSouth) {
+          closedWalls.add(WallEdge(r, c, r + 1, c));
+        }
+        // Check east wall (between r,c and r,c+1)
+        if (c < map.cols - 1 && !cell.openEast) {
+          closedWalls.add(WallEdge(r, c, r, c + 1));
+        }
+      }
+    }
+
+    // Shuffle and select a percentage
+    closedWalls.shuffle(_rng);
+    final count = (closedWalls.length * chance).round();
+
+    for (int i = 0; i < count && i < closedWalls.length; i++) {
+      map.breakableWalls.add(closedWalls[i]);
     }
   }
 

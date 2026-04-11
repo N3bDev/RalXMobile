@@ -28,6 +28,10 @@ class RalxTheme {
   static const Color textPrimary = Color(0xFFFFFFFF);
   static const Color textSecondary = Color(0xFFAABBCC);
 
+  // -- Breakable walls --
+  static const Color wallBreakable = Color(0xFFCC7722);
+  static const Color wallBreakableCrack = Color(0xFFFFB347);
+
   // -- Smoke --
   static const Color smoke = Color(0x66AAAAAA);
 

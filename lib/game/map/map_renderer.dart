@@ -14,6 +14,9 @@ class MapRenderer extends Component {
   final TileMap tileMap;
   static const double wallThickness = 4.0;
 
+  /// Track breakable wall components so they can be removed when broken.
+  final Map<WallEdge, List<Component>> _breakableWallComponents = {};
+
   MapRenderer({required this.tileMap});
 
   @override
@@ -42,25 +45,76 @@ class MapRenderer extends Component {
         final y = r * ts;
 
         // Only draw south and east walls to avoid duplicates.
-        // North and west are handled by the neighboring cell's south/east.
 
         // South wall
         if (!cell.openSouth && r < tileMap.rows - 1) {
-          add(RectangleComponent(
+          final edge = WallEdge(r, c, r + 1, c);
+          final isBreakable = tileMap.breakableWalls.contains(edge);
+          final color = isBreakable ? RalxTheme.wallBreakable : RalxTheme.wall;
+
+          final wallComp = RectangleComponent(
             position: Vector2(x, y + ts - wallThickness / 2),
             size: Vector2(ts, wallThickness),
-            paint: _paintFor(RalxTheme.wall),
-          ));
+            paint: _paintFor(color),
+          );
+          add(wallComp);
+
+          if (isBreakable) {
+            final comps = <Component>[wallComp];
+            // Add crack marks
+            for (int i = 1; i < 4; i++) {
+              final crack = RectangleComponent(
+                position: Vector2(
+                    x + ts * i / 4 - 1, y + ts - wallThickness / 2 - 1),
+                size: Vector2(2, wallThickness + 2),
+                paint: _paintFor(RalxTheme.wallBreakableCrack),
+              );
+              add(crack);
+              comps.add(crack);
+            }
+            _breakableWallComponents[edge] = comps;
+          }
         }
 
         // East wall
         if (!cell.openEast && c < tileMap.cols - 1) {
-          add(RectangleComponent(
+          final edge = WallEdge(r, c, r, c + 1);
+          final isBreakable = tileMap.breakableWalls.contains(edge);
+          final color = isBreakable ? RalxTheme.wallBreakable : RalxTheme.wall;
+
+          final wallComp = RectangleComponent(
             position: Vector2(x + ts - wallThickness / 2, y),
             size: Vector2(wallThickness, ts),
-            paint: _paintFor(RalxTheme.wall),
-          ));
+            paint: _paintFor(color),
+          );
+          add(wallComp);
+
+          if (isBreakable) {
+            final comps = <Component>[wallComp];
+            // Add crack marks
+            for (int i = 1; i < 4; i++) {
+              final crack = RectangleComponent(
+                position: Vector2(
+                    x + ts - wallThickness / 2 - 1, y + ts * i / 4 - 1),
+                size: Vector2(wallThickness + 2, 2),
+                paint: _paintFor(RalxTheme.wallBreakableCrack),
+              );
+              add(crack);
+              comps.add(crack);
+            }
+            _breakableWallComponents[edge] = comps;
+          }
         }
+      }
+    }
+  }
+
+  /// Remove the visual components for a broken wall.
+  void removeBreakableWall(WallEdge edge) {
+    final comps = _breakableWallComponents.remove(edge);
+    if (comps != null) {
+      for (final comp in comps) {
+        comp.removeFromParent();
       }
     }
   }

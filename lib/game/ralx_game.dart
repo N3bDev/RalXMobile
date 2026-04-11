@@ -14,6 +14,7 @@ import 'input/joystick_controller.dart';
 import 'map/maze_generator.dart';
 import 'map/map_renderer.dart';
 import 'map/tile_map.dart';
+import 'systems/difficulty.dart';
 import 'systems/run_manager.dart';
 
 /// The main Flame game class. Orchestrates all game systems and components.
@@ -25,6 +26,8 @@ class RalxGame extends FlameGame with HasCollisionDetection {
   late Player player;
   late RunManager runManager;
   late JoystickController joystick;
+  late MapRenderer mapRenderer;
+  late Difficulty difficulty;
   bool isLoaded = false;
 
   final List<Enemy> enemies = [];
@@ -32,6 +35,7 @@ class RalxGame extends FlameGame with HasCollisionDetection {
   final List<FuelPickup> fuelPickups = [];
 
   final SmokeTrailSystem _smokeTrail = SmokeTrailSystem();
+  double _invincibleTimer = 0;
 
   RalxGame({
     required this.playerData,
@@ -41,14 +45,28 @@ class RalxGame extends FlameGame with HasCollisionDetection {
     runManager = RunManager(playerData: playerData);
   }
 
+  // -- Minimap data accessors --
+  List<Vector2> get enemyPositions =>
+      enemies.map((e) => e.position).toList();
+  List<Vector2> get uncollectedFlagPositions =>
+      flags.where((f) => !f.collected).map((f) => f.position).toList();
+
   @override
   Future<void> onLoad() async {
-    // Generate maze
+    // Compute difficulty from total runs
+    difficulty = Difficulty.fromRuns(playerData.totalRuns);
+
+    // Generate maze with difficulty-scaled parameters
     final generator = MazeGenerator();
-    currentMap = generator.generate();
+    currentMap = generator.generate(
+      rows: difficulty.mazeRows,
+      cols: difficulty.mazeCols,
+      enemyCount: difficulty.enemyCount,
+      fuelCount: difficulty.fuelPickupCount,
+    );
 
     // Render the maze
-    final mapRenderer = MapRenderer(tileMap: currentMap);
+    mapRenderer = MapRenderer(tileMap: currentMap);
     world.add(mapRenderer);
 
     // Spawn player
@@ -78,12 +96,13 @@ class RalxGame extends FlameGame with HasCollisionDetection {
       world.add(pickup);
     }
 
-    // Spawn enemies
+    // Spawn enemies with difficulty-scaled speed
     final chaseBehavior = ChaseBehavior(map: currentMap);
     for (final pos in currentMap.enemySpawnPositions) {
       final enemy = Enemy(
         position: Vector2(pos.y * ts + ts / 2, pos.x * ts + ts / 2),
         chaseBehavior: chaseBehavior,
+        speed: difficulty.enemySpeed,
       );
       enemies.add(enemy);
       world.add(enemy);
@@ -118,6 +137,11 @@ class RalxGame extends FlameGame with HasCollisionDetection {
       return;
     }
 
+    // Update invincibility timer
+    if (_invincibleTimer > 0) {
+      _invincibleTimer -= dt;
+    }
+
     // Check player-flag collisions
     for (final flag in flags.toList()) {
       if (!flag.collected && _overlaps(player, flag)) {
@@ -134,12 +158,19 @@ class RalxGame extends FlameGame with HasCollisionDetection {
       }
     }
 
-    // Check player-enemy collisions
-    for (final enemy in enemies) {
-      if (_overlaps(player, enemy)) {
-        runManager.endRun();
-        _handleDeath();
-        return;
+    // Check player-enemy collisions (skip during invincibility)
+    if (_invincibleTimer <= 0) {
+      for (final enemy in enemies) {
+        if (_overlaps(player, enemy)) {
+          if (runManager.absorbHit()) {
+            _triggerInvincibility();
+            break;
+          } else {
+            runManager.endRun();
+            _handleDeath();
+            return;
+          }
+        }
       }
     }
 
@@ -151,7 +182,31 @@ class RalxGame extends FlameGame with HasCollisionDetection {
 
   bool _overlaps(PositionComponent a, PositionComponent b) {
     final dist = a.position.distanceTo(b.position);
-    return dist < (a.size.x / 2 + b.size.x / 2) * 0.7;
+    return dist < (a.size.x / 2 + b.size.x / 2) * GameConfig.overlapFactor;
+  }
+
+  void _triggerInvincibility() {
+    _invincibleTimer = GameConfig.invincibilityDuration;
+    // Visual flash effect: briefly change player opacity
+    player.opacity = 0.4;
+    Future.delayed(
+      Duration(
+          milliseconds: (GameConfig.invincibilityDuration * 1000).toInt()),
+      () {
+        if (player.isMounted) player.opacity = 1.0;
+      },
+    );
+  }
+
+  /// Break a wall in the maze. Called by player when hitting a breakable wall.
+  void breakWall(int r1, int c1, int r2, int c2) {
+    final fuelCost = playerData.wallBreakFuelCost;
+    if (runManager.fuelSystem.fuel < fuelCost) return;
+
+    if (currentMap.breakWall(r1, c1, r2, c2)) {
+      runManager.fuelSystem.addFuel(-fuelCost);
+      mapRenderer.removeBreakableWall(WallEdge(r1, c1, r2, c2));
+    }
   }
 
   void _handleDeath() {

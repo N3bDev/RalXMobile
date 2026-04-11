@@ -119,12 +119,20 @@ class _ShopScreenState extends State<ShopScreen> {
     final icon = switch (def.type) {
       UpgradeType.fuelTank => Icons.local_gas_station,
       UpgradeType.speed => Icons.speed,
+      UpgradeType.armor => Icons.shield,
+      UpgradeType.fuelEfficiency => Icons.eco,
+      UpgradeType.radarRange => Icons.radar,
+      UpgradeType.wallBreaker => Icons.construction,
     };
 
     // Choose color based on type
     final color = switch (def.type) {
       UpgradeType.fuelTank => RalxTheme.fuel,
       UpgradeType.speed => RalxTheme.player,
+      UpgradeType.armor => RalxTheme.textPrimary,
+      UpgradeType.fuelEfficiency => RalxTheme.fuelAccent,
+      UpgradeType.radarRange => RalxTheme.flagAccent,
+      UpgradeType.wallBreaker => RalxTheme.wallBreakable,
     };
 
     return Container(

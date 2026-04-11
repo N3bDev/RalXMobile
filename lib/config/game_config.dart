@@ -42,8 +42,50 @@ class GameConfig {
   static const double smokeLifetime = 0.6; // seconds before fade out
   static const double smokeRadius = 8.0;
 
+  // -- Collision --
+  static const double collisionMargin = 2.0;
+  static const double overlapFactor = 0.7;
+
+  // -- Difficulty --
+  static const int runsPerDifficultyTier = 5;
+  static const int maxDifficultyTier = 10;
+  static const int extraEnemiesPerTwoTiers = 1;
+  static const double enemySpeedBoostPerTier = 0.05;
+  static const int extraMazeSizePerThreeTiers = 2;
+  static const int fewerFuelPerTwoTiers = 1;
+
+  // -- Armor Upgrade --
+  static const int armorUpgradeMaxLevel = 3;
+  static const List<int> armorUpgradeCosts = [100, 300, 800];
+  static const int armorHitsPerLevel = 1;
+
+  // -- Fuel Efficiency Upgrade --
+  static const int fuelEfficiencyMaxLevel = 5;
+  static const List<int> fuelEfficiencyCosts = [40, 100, 200, 450, 900];
+  static const double fuelEfficiencyReductionPerLevel = 0.10;
+
+  // -- Radar Upgrade --
+  static const int radarUpgradeMaxLevel = 5;
+  static const List<int> radarUpgradeCosts = [30, 80, 180, 400, 850];
+  static const double radarBaseRange = 3.0;
+  static const double radarRangePerLevel = 2.0;
+
+  // -- Wall Breaker Upgrade --
+  static const int wallBreakerMaxLevel = 3;
+  static const List<int> wallBreakerCosts = [80, 250, 600];
+  static const double fuelCostToBreak = 8.0;
+  static const double breakFuelReductionPerLevel = 3.0;
+
+  // -- Breakable Walls --
+  static const double breakableWallChance = 0.12;
+
   // -- HUD --
   static const double hudPadding = 16.0;
   static const double fuelBarWidth = 200.0;
   static const double fuelBarHeight = 20.0;
+  static const double minimapSize = 120.0;
+  static const double minimapMargin = 16.0;
+
+  // -- Invincibility (after armor hit) --
+  static const double invincibilityDuration = 1.0;
 }

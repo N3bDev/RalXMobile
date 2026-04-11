@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../config/game_config.dart';
 import '../../models/player_data.dart';
 import '../../models/run_stats.dart';
@@ -16,9 +18,17 @@ class RunManager {
   RunState state = RunState.playing;
   RunStats? lastRunStats;
 
+  int armorHitsRemaining;
+  final ValueNotifier<int> armorNotifier;
+
   RunManager({required this.playerData})
-      : fuelSystem = FuelSystem(maxFuel: playerData.maxFuel),
-        scoreSystem = ScoreSystem();
+      : fuelSystem = FuelSystem(
+          maxFuel: playerData.maxFuel,
+          efficiency: playerData.fuelDrainMultiplier,
+        ),
+        scoreSystem = ScoreSystem(),
+        armorHitsRemaining = playerData.armorHits,
+        armorNotifier = ValueNotifier(playerData.armorHits);
 
   bool get isPlaying => state == RunState.playing;
 
@@ -35,10 +45,19 @@ class RunManager {
     }
   }
 
+  /// Absorb an enemy hit with armor. Returns true if survived.
+  bool absorbHit() {
+    if (armorHitsRemaining > 0) {
+      armorHitsRemaining--;
+      armorNotifier.value = armorHitsRemaining;
+      return true;
+    }
+    return false;
+  }
+
   /// Collect a flag.
   void collectFlag() {
     scoreSystem.collectFlag();
-    // Bonus: check if all flags collected (could trigger bonus or level clear)
   }
 
   /// Add fuel from a pickup.
@@ -52,12 +71,14 @@ class RunManager {
     state = RunState.dead;
 
     final earned = scoreSystem.currencyEarned;
+    final armorUsed = playerData.armorHits - armorHitsRemaining;
 
     lastRunStats = RunStats(
       flagsCollected: scoreSystem.flagsCollected,
       totalFlags: scoreSystem.totalFlags,
       survivalTime: scoreSystem.survivalTime,
       currencyEarned: earned,
+      armorHitsUsed: armorUsed,
     );
 
     // Update persistent data
@@ -72,7 +93,7 @@ class RunManager {
     SaveService.instance.savePlayerData(playerData);
   }
 
-  /// Reset for a new run (creates new fuel/score systems).
+  /// Reset for a new run.
   RunManager reset() {
     return RunManager(playerData: playerData);
   }

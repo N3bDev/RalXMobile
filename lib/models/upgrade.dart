@@ -3,6 +3,10 @@ import '../config/game_config.dart';
 enum UpgradeType {
   fuelTank,
   speed,
+  armor,
+  fuelEfficiency,
+  radarRange,
+  wallBreaker,
 }
 
 class UpgradeDefinition {
@@ -39,6 +43,34 @@ class UpgradeDefinition {
       description: 'Increases base movement speed',
       maxLevel: GameConfig.speedUpgradeMaxLevel,
       costs: GameConfig.speedUpgradeCosts,
+    ),
+    UpgradeDefinition(
+      type: UpgradeType.armor,
+      name: 'Armor Plating',
+      description: 'Survive enemy hits (1 per level per run)',
+      maxLevel: GameConfig.armorUpgradeMaxLevel,
+      costs: GameConfig.armorUpgradeCosts,
+    ),
+    UpgradeDefinition(
+      type: UpgradeType.fuelEfficiency,
+      name: 'Eco Engine',
+      description: 'Reduces fuel consumption rate',
+      maxLevel: GameConfig.fuelEfficiencyMaxLevel,
+      costs: GameConfig.fuelEfficiencyCosts,
+    ),
+    UpgradeDefinition(
+      type: UpgradeType.radarRange,
+      name: 'Radar',
+      description: 'Expands minimap visibility range',
+      maxLevel: GameConfig.radarUpgradeMaxLevel,
+      costs: GameConfig.radarUpgradeCosts,
+    ),
+    UpgradeDefinition(
+      type: UpgradeType.wallBreaker,
+      name: 'Ram Bumper',
+      description: 'Break through cracked walls (less fuel cost per level)',
+      maxLevel: GameConfig.wallBreakerMaxLevel,
+      costs: GameConfig.wallBreakerCosts,
     ),
   ];
 }

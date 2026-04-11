@@ -1,43 +1,73 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../config/game_config.dart';
 import '../../config/theme.dart';
-import '../systems/fuel_system.dart';
-import '../systems/score_system.dart';
 
 /// Flutter widget overlay for the in-game HUD.
-/// Rendered on top of the Flame game canvas.
+/// Uses ValueListenableBuilder to only rebuild when values change.
 class GameHud extends StatelessWidget {
-  final FuelSystem fuelSystem;
-  final ScoreSystem scoreSystem;
+  final ValueListenable<double> fuelPercentNotifier;
+  final ValueListenable<int> flagNotifier;
+  final ValueListenable<int> armorNotifier;
+  final int totalFlags;
+
+  /// Minimap data (optional — null before game loads).
+  final Widget? minimapWidget;
 
   const GameHud({
     super.key,
-    required this.fuelSystem,
-    required this.scoreSystem,
+    required this.fuelPercentNotifier,
+    required this.flagNotifier,
+    required this.armorNotifier,
+    required this.totalFlags,
+    this.minimapWidget,
   });
 
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(GameConfig.hudPadding),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Fuel bar
-            _buildFuelBar(),
-            const SizedBox(height: 8),
-            // Flag counter
-            _buildFlagCounter(),
-          ],
-        ),
+      child: Stack(
+        children: [
+          // Top-left: fuel bar + flag counter + armor
+          Positioned(
+            left: GameConfig.hudPadding,
+            top: GameConfig.hudPadding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ValueListenableBuilder<double>(
+                  valueListenable: fuelPercentNotifier,
+                  builder: (_, percent, __) => _buildFuelBar(percent),
+                ),
+                const SizedBox(height: 8),
+                ValueListenableBuilder<int>(
+                  valueListenable: flagNotifier,
+                  builder: (_, flags, __) => _buildFlagCounter(flags),
+                ),
+                const SizedBox(height: 8),
+                ValueListenableBuilder<int>(
+                  valueListenable: armorNotifier,
+                  builder: (_, armor, __) =>
+                      armor > 0 ? _buildArmorIndicator(armor) : const SizedBox(),
+                ),
+              ],
+            ),
+          ),
+
+          // Top-right: minimap
+          if (minimapWidget != null)
+            Positioned(
+              right: GameConfig.minimapMargin,
+              top: GameConfig.minimapMargin,
+              child: minimapWidget!,
+            ),
+        ],
       ),
     );
   }
 
-  Widget _buildFuelBar() {
-    final percent = fuelSystem.fuelPercent;
+  Widget _buildFuelBar(double percent) {
     final color = percent > 0.5
         ? RalxTheme.fuelFull
         : percent > 0.25
@@ -56,9 +86,8 @@ class GameHud extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         child: Align(
           alignment: Alignment.centerLeft,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            width: GameConfig.fuelBarWidth * percent,
+          child: Container(
+            width: GameConfig.fuelBarWidth * percent.clamp(0, 1),
             decoration: BoxDecoration(
               color: color,
               borderRadius: BorderRadius.circular(10),
@@ -76,7 +105,7 @@ class GameHud extends StatelessWidget {
     );
   }
 
-  Widget _buildFlagCounter() {
+  Widget _buildFlagCounter(int flagsCollected) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
@@ -89,7 +118,7 @@ class GameHud extends StatelessWidget {
           const Icon(Icons.flag, color: RalxTheme.flag, size: 20),
           const SizedBox(width: 6),
           Text(
-            '${scoreSystem.flagsCollected} / ${scoreSystem.totalFlags}',
+            '$flagsCollected / $totalFlags',
             style: const TextStyle(
               color: RalxTheme.textPrimary,
               fontSize: 16,
@@ -97,6 +126,25 @@ class GameHud extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildArmorIndicator(int armorHits) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: RalxTheme.hudBackground,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: List.generate(armorHits, (_) {
+          return const Padding(
+            padding: EdgeInsets.only(right: 4),
+            child: Icon(Icons.shield, color: RalxTheme.textPrimary, size: 18),
+          );
+        }),
       ),
     );
   }

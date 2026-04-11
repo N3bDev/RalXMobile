@@ -20,6 +20,8 @@ class PlayerData {
 
   int getUpgradeLevel(UpgradeType type) => upgradeLevels[type] ?? 0;
 
+  // -- Computed stats from upgrades --
+
   double get maxFuel =>
       GameConfig.baseFuelMax +
       getUpgradeLevel(UpgradeType.fuelTank) * GameConfig.fuelUpgradeIncrement;
@@ -27,6 +29,29 @@ class PlayerData {
   double get playerSpeed =>
       GameConfig.playerSpeed +
       getUpgradeLevel(UpgradeType.speed) * GameConfig.speedUpgradeIncrement;
+
+  int get armorHits =>
+      getUpgradeLevel(UpgradeType.armor) * GameConfig.armorHitsPerLevel;
+
+  double get fuelDrainMultiplier =>
+      1.0 -
+      getUpgradeLevel(UpgradeType.fuelEfficiency) *
+          GameConfig.fuelEfficiencyReductionPerLevel;
+
+  double get radarRange =>
+      GameConfig.radarBaseRange +
+      getUpgradeLevel(UpgradeType.radarRange) * GameConfig.radarRangePerLevel;
+
+  bool get canBreakWalls => getUpgradeLevel(UpgradeType.wallBreaker) > 0;
+
+  double get wallBreakFuelCost {
+    final level = getUpgradeLevel(UpgradeType.wallBreaker);
+    if (level <= 0) return double.infinity;
+    return GameConfig.fuelCostToBreak -
+        (level - 1) * GameConfig.breakFuelReductionPerLevel;
+  }
+
+  // -- Purchase --
 
   bool canAfford(int cost) => currency >= cost;
 
@@ -41,6 +66,8 @@ class PlayerData {
     upgradeLevels[def.type] = currentLevel + 1;
     return true;
   }
+
+  // -- Serialization --
 
   Map<String, dynamic> toJson() => {
         'currency': currency,

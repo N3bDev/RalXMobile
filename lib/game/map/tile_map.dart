@@ -34,6 +34,28 @@ class MazeCell {
   bool get isDeadEnd => openCount == 1;
 }
 
+/// Identifies the wall edge between two adjacent cells (canonical form).
+class WallEdge {
+  final int row1, col1, row2, col2;
+
+  WallEdge(int r1, int c1, int r2, int c2)
+      : row1 = (r1 < r2 || (r1 == r2 && c1 < c2)) ? r1 : r2,
+        col1 = (r1 < r2 || (r1 == r2 && c1 < c2)) ? c1 : c2,
+        row2 = (r1 < r2 || (r1 == r2 && c1 < c2)) ? r2 : r1,
+        col2 = (r1 < r2 || (r1 == r2 && c1 < c2)) ? c2 : c1;
+
+  @override
+  bool operator ==(Object other) =>
+      other is WallEdge &&
+      row1 == other.row1 &&
+      col1 == other.col1 &&
+      row2 == other.row2 &&
+      col2 == other.col2;
+
+  @override
+  int get hashCode => Object.hash(row1, col1, row2, col2);
+}
+
 /// The maze grid — a 2D array of [MazeCell]s plus placement data
 /// for game entities (flags, fuel, enemies, player start).
 class TileMap {
@@ -46,6 +68,9 @@ class TileMap {
   final List<Point<int>> fuelPositions = [];
   final List<Point<int>> enemySpawnPositions = [];
 
+  /// Set of breakable walls (walls that are closed but can be broken).
+  final Set<WallEdge> breakableWalls = {};
+
   TileMap({required this.rows, required this.cols})
       : cells = List.generate(
           rows,
@@ -56,6 +81,22 @@ class TileMap {
 
   bool inBounds(int row, int col) =>
       row >= 0 && row < rows && col >= 0 && col < cols;
+
+  /// Check if the wall between two adjacent cells is breakable.
+  bool isWallBreakable(int r1, int c1, int r2, int c2) {
+    if (!inBounds(r1, c1) || !inBounds(r2, c2)) return false;
+    return breakableWalls.contains(WallEdge(r1, c1, r2, c2));
+  }
+
+  /// Break a wall, opening the passage between two adjacent cells.
+  /// Returns true if the wall was breakable and is now open.
+  bool breakWall(int r1, int c1, int r2, int c2) {
+    final edge = WallEdge(r1, c1, r2, c2);
+    if (!breakableWalls.contains(edge)) return false;
+    breakableWalls.remove(edge);
+    openWallBetween(cellAt(r1, c1), cellAt(r2, c2));
+    return true;
+  }
 
   /// Returns neighboring cells that haven't been visited yet.
   List<MazeCell> unvisitedNeighbors(MazeCell cell) {

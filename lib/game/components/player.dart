@@ -11,6 +11,22 @@ import '../ralx_game.dart';
 /// The four cardinal directions the player car can face.
 enum Direction { up, down, left, right }
 
+/// Info about a breakable wall the player hit.
+class BreakableWallHit {
+  final int row1, col1, row2, col2;
+  BreakableWallHit(this.row1, this.col1, this.row2, this.col2);
+}
+
+/// Result of a wall collision check.
+class WallCheckResult {
+  final bool blocked;
+  final BreakableWallHit? breakableHit;
+
+  const WallCheckResult.clear() : blocked = false, breakableHit = null;
+  const WallCheckResult.solid() : blocked = true, breakableHit = null;
+  WallCheckResult.breakable(this.breakableHit) : blocked = true;
+}
+
 /// The player's car — always moving forward in the current direction.
 /// The player taps the joystick to queue a turn at the next opportunity.
 class Player extends PositionComponent
@@ -45,7 +61,13 @@ class Player extends PositionComponent
     // Try queued direction first
     if (_queuedDirection != null) {
       final testPos = _positionForDirection(_queuedDirection!, dt);
-      if (!_wouldCollideWithWall(testPos)) {
+      final result = _checkWallCollision(testPos);
+      if (!result.blocked) {
+        direction = _queuedDirection!;
+        _queuedDirection = null;
+      } else if (result.breakableHit != null && game.playerData.canBreakWalls) {
+        final hit = result.breakableHit!;
+        game.breakWall(hit.row1, hit.col1, hit.row2, hit.col2);
         direction = _queuedDirection!;
         _queuedDirection = null;
       }
@@ -53,7 +75,12 @@ class Player extends PositionComponent
 
     // Move in current direction
     final nextPos = _positionForDirection(direction, dt);
-    if (!_wouldCollideWithWall(nextPos)) {
+    final result = _checkWallCollision(nextPos);
+    if (!result.blocked) {
+      position = nextPos;
+    } else if (result.breakableHit != null && game.playerData.canBreakWalls) {
+      final hit = result.breakableHit!;
+      game.breakWall(hit.row1, hit.col1, hit.row2, hit.col2);
       position = nextPos;
     }
   }
@@ -72,9 +99,9 @@ class Player extends PositionComponent
     }
   }
 
-  bool _wouldCollideWithWall(Vector2 testPos) {
+  WallCheckResult _checkWallCollision(Vector2 testPos) {
     final halfSize = size.x / 2;
-    final margin = 2.0;
+    final margin = GameConfig.collisionMargin;
     final testRect = Rect.fromCenter(
       center: Offset(testPos.x, testPos.y),
       width: size.x - margin,
@@ -90,7 +117,7 @@ class Player extends PositionComponent
         testRect.top < 0 ||
         testRect.right > mapWidth ||
         testRect.bottom > mapHeight) {
-      return true;
+      return const WallCheckResult.solid();
     }
 
     // Check which grid cells this position overlaps and test walls
@@ -115,7 +142,11 @@ class Player extends PositionComponent
               testRect.bottom > cellTop - MapRenderer.wallThickness &&
               testRect.right > cellLeft &&
               testRect.left < cellRight) {
-            return true;
+            if (game.currentMap.isWallBreakable(r - 1, c, r, c)) {
+              return WallCheckResult.breakable(
+                  BreakableWallHit(r - 1, c, r, c));
+            }
+            return const WallCheckResult.solid();
           }
         }
 
@@ -125,7 +156,11 @@ class Player extends PositionComponent
               testRect.top < cellBottom + MapRenderer.wallThickness &&
               testRect.right > cellLeft &&
               testRect.left < cellRight) {
-            return true;
+            if (game.currentMap.isWallBreakable(r, c, r + 1, c)) {
+              return WallCheckResult.breakable(
+                  BreakableWallHit(r, c, r + 1, c));
+            }
+            return const WallCheckResult.solid();
           }
         }
 
@@ -135,7 +170,11 @@ class Player extends PositionComponent
               testRect.right > cellLeft - MapRenderer.wallThickness &&
               testRect.bottom > cellTop &&
               testRect.top < cellBottom) {
-            return true;
+            if (game.currentMap.isWallBreakable(r, c - 1, r, c)) {
+              return WallCheckResult.breakable(
+                  BreakableWallHit(r, c - 1, r, c));
+            }
+            return const WallCheckResult.solid();
           }
         }
 
@@ -145,13 +184,17 @@ class Player extends PositionComponent
               testRect.left < cellRight + MapRenderer.wallThickness &&
               testRect.bottom > cellTop &&
               testRect.top < cellBottom) {
-            return true;
+            if (game.currentMap.isWallBreakable(r, c, r, c + 1)) {
+              return WallCheckResult.breakable(
+                  BreakableWallHit(r, c, r, c + 1));
+            }
+            return const WallCheckResult.solid();
           }
         }
       }
     }
 
-    return false;
+    return const WallCheckResult.clear();
   }
 
   @override
@@ -192,4 +235,3 @@ class Player extends PositionComponent
     }
   }
 }
-

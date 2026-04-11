@@ -52,5 +52,35 @@ void main() {
       expect(system.fuel, 100.0);
       expect(system.fuelPercent, 1.0);
     });
+
+    test('fuel efficiency reduces drain rate', () {
+      final normal = FuelSystem(maxFuel: 100.0, drainRate: 10.0);
+      final efficient =
+          FuelSystem(maxFuel: 100.0, drainRate: 10.0, efficiency: 0.5);
+
+      normal.update(1.0);
+      efficient.update(1.0);
+
+      expect(normal.fuel, 90.0);
+      expect(efficient.fuel, 95.0); // half drain rate
+    });
+
+    test('fuelPercentNotifier updates when fuel changes', () {
+      final system = FuelSystem(maxFuel: 100.0, drainRate: 10.0);
+      final values = <double>[];
+      system.fuelPercentNotifier.addListener(() {
+        values.add(system.fuelPercentNotifier.value);
+      });
+
+      system.update(1.0);
+      expect(values.isNotEmpty, isTrue);
+      expect(values.last, closeTo(0.9, 0.01));
+    });
+
+    test('negative addFuel acts as drain', () {
+      final system = FuelSystem(maxFuel: 100.0);
+      system.addFuel(-20.0);
+      expect(system.fuel, 80.0);
+    });
   });
 }
